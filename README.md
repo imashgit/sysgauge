@@ -1,57 +1,69 @@
 # SysGauge
 
-Ubuntu 向けの軽量なシステム監視ガジェットです。SpaceX の計器のような黒いドーナツ型ゲージ（白いアークで使用率を表示）と数値表示を組み合わせ、CPU / メモリの重要指標を小さく常駐表示します。
+**SysGauge** is a lightweight, always-on-top desktop gadget that displays SpaceX-style analog donut gauges with numeric readouts for your system's most important metrics — CPU and memory.
 
-標準の **Resources** アプリよりずっと軽く動くことを意識した、負荷確認用の入口アプリです。負荷が高いと気づいたら、このガジェットから Resources を開いて詳細確認・タスク終了に進めます。
+It is designed to be much lighter than the standard GNOME **Resources** / **System Monitor** application. The gadget is a small native C + X11 + Cairo binary that reads `/proc/stat` and `/proc/meminfo` directly, so it runs without a heavyweight runtime or background service, and keeps its resident memory around ~15 MB.
 
-## 構成
-
-- `sysgauge` — C/X11/Cairo 製の本体バイナリ（軽量）
-- `sysgauge.c` — ソース
-- `sysgauge.py` — 旧 Python 版（参考）
-- `sysgauge.desktop` / `sysgauge.svg` — ランチャー/アイコン
-
-## 特徴
-
-- **軽量**: C + X11 + Cairo の小さなネイティブバイナリ（Python/GTK ランタイム不要）
-- **小さい表示**: 2 つのゲージ（CPU / MEM）だけのコンパクトなウィンドウ
-- **アナログ + 数値**: 黒いドーナツのアークが白く埋まり、中央に % を表示
-- **負荷の警告色**: 75% 以上でアンバー、90% 以上で赤に変化
-- **常に前面表示**: override-redirect の X11 ウィンドウ（oneko と同じ方式）で他ウィンドウより前面
-- **Resources への導線**: ダブルクリック / 右上の `R` / マウス中クリックで Resources を起動
-- **アイコンから起動**: `~/.local/share/applications` にインストール済み
-
-## 使い方
-
-アプリ一覧から **SysGauge** を起動するか、ターミナルで:
-
-```bash
-/home/imash/sysgauge/sysgauge
-```
-
-## 操作
-
-- **ドラッグ**: ウィンドウを移動
-- **ダブルクリック / 右上の `R` / マウス中クリック**: Resources を開く
-- **`Esc` / 右上の `x` ボタン**: ゲージを隠す（OFF）
-- **右上の `−` ボタン**: 通常表示 ⇔ コンパクト表示の切り替え（コンパクト表示には CPU/MEM の色付きアナログバー付き）
-- **アプリアイコンをもう一度クリック（再起動）**: 表示/非表示をトグル（単一インスタンス）
-- **右クリック**: 終了
-
-## デモ
+## Demo
 
 ![SysGauge demo](assets/sysgauge_demo.gif)
 
-現在の見た目のデモ GIF（通常表示時の黒いドーナツゲージ + 数値）。
+A short demo of the current look and behavior of SysGauge.
 
-## ビルド
+## Features
+
+- **Lightweight**: small native binary (C / X11 / Cairo), low memory footprint (~15 MB RSS)
+- **Analog + numeric**: black donut gauge with white arc fill and a numeric percentage readout
+- **Load warning colors**: amber from 75%, red from 90%
+- **Always on top**: override-redirect X11 window (oneko-style)
+- **Resources integration**: double-click / `R` button / middle-click opens the Resources app
+- **Toggle**: hide with the `×` button or `Esc`; bring it back via the app launcher (single-instance toggle)
+- **Compact mode**: `−` button switches to a compact 64 px view with color-coded analog bars
+
+## Installation and Build
+
+### Linux
 
 ```bash
-cd /home/imash/sysgauge
+sudo apt install build-essential libcairo2-dev libx11-dev libxext-dev
 gcc -O2 -Wall -Wextra -o sysgauge sysgauge.c $(pkg-config --cflags --libs cairo x11) -lm
+DISPLAY=:0 ./sysgauge
 ```
 
-## メモ
+### macOS
 
-- Wayland セッション上でも XWayland（X11）で動作するため、前面表示が安定します。
-- CPU は `/proc/stat`、メモリは `/proc/meminfo` を直接読むため追加の常駐サービスは不要です。
+Install [XQuartz](https://www.xquartz.org/) (X11), then build and run with the X server display:
+
+```bash
+gcc -O2 -Wall -Wextra -o sysgauge sysgauge.c $(pkg-config --cflags --libs cairo x11) -lm
+DISPLAY=:0 ./sysgauge
+```
+
+### Windows
+
+Install an X server such as [VcXsrv](https://sourceforge.net/projects/vcxsrv/) or [Xming](https://sourceforge.net/projects/xming/), then build with MinGW (Cairo/X11):
+
+```bash
+gcc -O2 -Wall -Wextra -o sysgauge.exe sysgauge.c $(pkg-config --cflags --libs cairo x11) -lm
+```
+
+## Usage
+
+- **Drag**: move the window
+- **Double-click / `R` button / middle-click**: open the Resources app
+- **`Esc` / `×` button**: hide the gadget
+- **`−` button**: toggle between normal and compact view (compact view shows color-coded analog bars for CPU and MEM)
+
+Launch from your application menu or via the installed desktop entry. Relaunching while the gadget is already running toggles its visibility.
+
+## License
+
+This project is licensed under the **PolyForm Noncommercial License 1.0.0**.
+
+You are only permitted to use this software for **personal, non-commercial** purposes. **Commercial use is prohibited.**
+
+See the [LICENSE](LICENSE) file for the full license text.
+
+## Japanese version
+
+See [README.ja.md](README.ja.md) for the Japanese version of this document.
