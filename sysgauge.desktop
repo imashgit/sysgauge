@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=SysGauge
+GenericName=System Gauge
+Comment=Lightweight SpaceX-style CPU/Memory gauge gadget
+Exec=/home/imash/sysgauge/sysgauge
+TryExec=/home/imash/sysgauge/sysgauge
+Icon=sysgauge
+Terminal=false
+Categories=System;Monitor;Utility;
+Keywords=cpu;memory;monitor;gauge;system;resources;
+StartupNotify=false

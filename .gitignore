@@ -1,0 +1,18 @@
+# Build artifacts
+sysgauge
+
+# Caches / bytecode
+__pycache__/
+*.py[cod]
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Editor / OS cruft
+.DS_Store
