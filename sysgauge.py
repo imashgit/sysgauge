@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """
-SysGauge - lightweight rocket-style system monitor gadget for Linux.
+SysGauge - lightweight analog donut system monitor gadget for Linux.
 
 Shows CPU and memory usage as analog donut gauges with numeric readouts.
 Designed to stay small and light so it can act as an early-warning indicator;
@@ -51,7 +51,7 @@ GAUGE_SPACING = 22
 TITLE_H = 20
 FOOTER_H = 14
 
-# Colors (rocket-inspired: dark, high-contrast)
+# Colors (analog donut: dark, high-contrast)
 BG = (0.07, 0.07, 0.07)
 TRACK = (0.18, 0.18, 0.18)
 TEXT = (0.92, 0.92, 0.92)

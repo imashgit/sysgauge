@@ -1,5 +1,5 @@
 /*
- * SysGauge - lightweight rocket-style CPU/Memory gauge gadget (C/X11/Cairo).
+ * SysGauge - lightweight analog donut CPU/Memory gauge gadget (C/X11/Cairo).
  *
  * Build:
  *   gcc -O2 -Wall -Wextra -o sysgauge sysgauge.c $(pkg-config --cflags --libs cairo x11) -lm
