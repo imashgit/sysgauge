@@ -33,7 +33,7 @@
 アプリ一覧から **SysGauge** を起動するか、ターミナルで:
 
 ```bash
-/home/imash/sysgauge/sysgauge
+./sysgauge
 ```
 
 ## 操作
@@ -63,7 +63,6 @@
 ## ビルド
 
 ```bash
-cd /home/imash/sysgauge
 gcc -O2 -Wall -Wextra -o sysgauge sysgauge.c $(pkg-config --cflags --libs cairo x11) -lm
 ```
 
