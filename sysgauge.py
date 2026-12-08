@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """
-SysGauge - lightweight SpaceX-style system monitor gadget for Ubuntu.
+SysGauge - lightweight rocket-style system monitor gadget for Linux.
 
 Shows CPU and memory usage as analog donut gauges with numeric readouts.
 Designed to stay small and light so it can act as an early-warning indicator;
@@ -51,7 +51,7 @@ GAUGE_SPACING = 22
 TITLE_H = 20
 FOOTER_H = 14
 
-# Colors (SpaceX-inspired: dark, high-contrast)
+# Colors (rocket-inspired: dark, high-contrast)
 BG = (0.07, 0.07, 0.07)
 TRACK = (0.18, 0.18, 0.18)
 TEXT = (0.92, 0.92, 0.92)
@@ -77,7 +77,7 @@ def color_for(value):
 
 def open_resources():
     """Launch the system resource viewer (light handoff, non-blocking)."""
-    # Prefer the Ubuntu "Resources" app, then common fallbacks.
+    # Prefer the "Resources" app, then common fallbacks.
     candidates = [
         ["resources"],
         ["gnome-system-monitor"],

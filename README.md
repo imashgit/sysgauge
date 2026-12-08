@@ -1,8 +1,8 @@
 # SysGauge
 
-**SysGauge** is a lightweight, always-on-top desktop gadget that displays SpaceX-style analog donut gauges with numeric readouts for your system's most important metrics — CPU and memory.
+**SysGauge** is a lightweight, always-on-top desktop gadget that displays rocket-style analog donut gauges with numeric readouts for your system's most important metrics — CPU and memory.
 
-It is designed to be much lighter than the standard GNOME **Resources** / **System Monitor** application. The gadget is a small native C + X11 + Cairo binary that reads `/proc/stat` and `/proc/meminfo` directly, so it runs without a heavyweight runtime or background service, and keeps its resident memory around ~15 MB.
+It is designed to be much lighter than the standard system monitor application. The gadget is a small native C + X11 + Cairo binary that reads `/proc/stat` and `/proc/meminfo` directly, so it runs without a heavyweight runtime or background service, and keeps its resident memory around ~15 MB.
 
 ## Demo
 
