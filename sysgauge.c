@@ -66,6 +66,12 @@ static Atom g_atom_wm_protocols = 0;
 static Atom g_atom_wm_delete = 0;
 static Atom g_atom_motif_hints = 0;
 
+static bool g_gpu_enabled = true;
+static int g_n_gauges = 3;
+static Window g_set_win = 0;
+static bool g_set_mapped = false;
+static int g_set_x = 0, g_set_y = 0;
+
 static double clamp01(double v) {
     if (v < 0.0) return 0.0;
     if (v > 1.0) return 1.0;
@@ -222,6 +228,19 @@ static void read_load(char *out, size_t outsz) {
     }
 }
 
+static int read_gpu(double *out_percent) {
+    /* Best-effort discrete GPU utilization via nvidia-smi. */
+    const char *cmd = "nvidia-smi -q -i 0 --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null";
+    FILE *f = popen(cmd, "r");
+    if (!f) return -1;
+    char buf[256];
+    double v = -1.0;
+    if (fgets(buf, sizeof(buf), f)) { sscanf(buf, "%lf", &v); }
+    pclose(f);
+    if (v >= 0.0) { *out_percent = v; return 0; }
+    return -1;
+}
+
 static void update_gauges(Gauge *gauges) {
     double cpu = 0.0;
     if (read_cpu(&cpu) == 0) gauges[0].value = cpu;
@@ -230,6 +249,15 @@ static void update_gauges(Gauge *gauges) {
     double mem = 0.0;
     gauges[1].sub[0] = '\0';
     if (read_mem(&mem, gauges[1].sub, sizeof(gauges[1].sub)) == 0) gauges[1].value = mem;
+
+    if (g_n_gauges >= 3) {
+        double gpu = 0.0;
+        if (read_gpu(&gpu) == 0) {
+            gauges[2].label = "GPU";
+            gauges[2].value = gpu;
+            gauges[2].sub[0] = '\0';
+        }
+    }
 }
 
 static void draw_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
@@ -428,8 +456,72 @@ static void draw_compact(Gauge *gauges, int width, int height, cairo_t *cr) {
     cairo_stroke(cr);
 
     /* Analog bars */
-    draw_compact_row(cr, width, 34.0, "CPU", gauges[0].value);
-    draw_compact_row(cr, width, 52.0, "MEM", gauges[1].value);
+    for (int i = 0; i < g_n_gauges; i++) {
+        draw_compact_row(cr, width, 34.0 + i * 18.0, gauges[i].label, gauges[i].value);
+    }
+}
+
+static void draw_settings(cairo_t *cr, int w, int h, Gauge *gauges) {
+    cairo_save(cr);
+    cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0);
+    cairo_paint(cr);
+    cairo_restore(cr);
+
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0.07, 0.07, 0.07, 0.96);
+    cairo_rectangle(cr, 0, 0, w, h);
+    cairo_fill(cr);
+    cairo_set_source_rgba(cr, 0.35, 0.35, 0.35, 0.9);
+    cairo_set_line_width(cr, 1.0);
+    cairo_stroke(cr);
+
+    draw_text_center(cr, w / 2.0, 14.0, "SYSGAUGE", "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD, 10.0, 0.78, 0.78, 0.78, 1.0);
+
+    int y = 36;
+    for (int i = 0; i < g_n_gauges; i++) {
+        char buf[64];
+        snprintf(buf, sizeof(buf), "%s %d%%", gauges[i].label, (int)(gauges[i].value + 0.5));
+        draw_text_center(cr, w / 2.0, y, buf, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL, 9.0, 0.70, 0.70, 0.70, 1.0);
+        y += 16;
+    }
+
+    /* Up button */
+    double upx = 40.0, upy = 104.0, upr = 8.0;
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0.35, 0.35, 0.35, 0.9);
+    cairo_set_line_width(cr, 1.0);
+    cairo_arc(cr, upx, upy, upr, 0, 2 * M_PI);
+    cairo_stroke(cr);
+    draw_text_center(cr, upx, upy + 3.0, "U", "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD, 7.0, 0.55, 0.55, 0.55, 1.0);
+
+    /* Down button */
+    double dnx = 80.0, dny = 104.0, dnr = 8.0;
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0.35, 0.35, 0.35, 0.9);
+    cairo_set_line_width(cr, 1.0);
+    cairo_arc(cr, dnx, dny, dnr, 0, 2 * M_PI);
+    cairo_stroke(cr);
+    draw_text_center(cr, dnx, dny + 3.0, "D", "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD, 7.0, 0.55, 0.55, 0.55, 1.0);
+
+    /* Close button */
+    double clx = 150.0, cly = 104.0, clr = 8.0;
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0.35, 0.35, 0.35, 0.9);
+    cairo_set_line_width(cr, 1.0);
+    cairo_arc(cr, clx, cly, clr, 0, 2 * M_PI);
+    cairo_stroke(cr);
+    cairo_new_path(cr);
+    cairo_set_source_rgba(cr, 0.70, 0.70, 0.70, 1.0);
+    cairo_set_line_width(cr, 1.2);
+    cairo_move_to(cr, clx - 2.6, cly - 2.6);
+    cairo_line_to(cr, clx + 2.6, cly + 2.6);
+    cairo_move_to(cr, clx + 2.6, cly - 2.6);
+    cairo_line_to(cr, clx - 2.6, cly + 2.6);
+    cairo_stroke(cr);
+
+    /* GPU toggle row */
+    draw_text_center(cr, w / 2.0, 88.0, g_gpu_enabled ? "GPU: ON" : "GPU: OFF", "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD, 9.0, 0.80, 0.80, 0.80, 1.0);
 }
 
 static void draw(Gauge *gauges, int width, int height, cairo_t *cr, bool compact) {
@@ -495,7 +587,7 @@ static void draw(Gauge *gauges, int width, int height, cairo_t *cr, bool compact
     cairo_stroke(cr);
 
     /* Gauges */
-    int n = 2;
+    int n = g_n_gauges;
     double total_w = n * (GAUGE_RADIUS * 2.0) + (n - 1) * GAUGE_SPACING;
     double start_x = (width - total_w) / 2.0 + GAUGE_RADIUS;
     double cy = TITLE_H + PADDING + GAUGE_RADIUS;
@@ -639,7 +731,7 @@ static void apply_compact(Display *dpy, Window win, cairo_surface_t *surface, ca
                           Gauge *gauges, int width, int full_h, int *height,
                           bool *compact, bool new_state, bool visible) {
     *compact = new_state;
-    *height = new_state ? COMPACT_H : full_h;
+    *height = new_state ? ((g_n_gauges > 2) ? 82 : COMPACT_H) : full_h;
     set_fixed_size(dpy, win, width, *height);
     XResizeWindow(dpy, win, (unsigned)width, (unsigned)*height);
     cairo_xlib_surface_set_size(surface, width, *height);
@@ -671,7 +763,7 @@ int main(int argc, char **argv) {
     int screen = DefaultScreen(dpy);
     Window root = RootWindow(dpy, screen);
 
-    int width = (int)(PADDING * 2 + 2 * (GAUGE_RADIUS * 2) + GAUGE_SPACING);
+    int width = (int)(PADDING * 2 + g_n_gauges * (GAUGE_RADIUS * 2.0) + (g_n_gauges - 1) * GAUGE_SPACING);
     int height = (int)(TITLE_H + PADDING + GAUGE_RADIUS * 2 + 8 + FOOTER_H + 6);
 
     /* Position top-right */
@@ -712,10 +804,38 @@ int main(int argc, char **argv) {
     /* Set WM_NORMAL_HINTS to fixed size */
     set_fixed_size(dpy, win, width, height);
 
+    cairo_surface_t *set_surface = NULL;
+    cairo_t *set_cr = NULL;
+
+    /* Settings popup window (override-redirect, small) */
+    {
+        XWindowAttributes sw;
+        XGetWindowAttributes(dpy, win, &sw);
+        g_set_x = sw.x + sw.width + 8;
+        g_set_y = sw.y + sw.height + 8;
+        XWindowAttributes sa;
+        XGetWindowAttributes(dpy, win, &sa);
+        XSetWindowAttributes sattrs;
+        memset(&sattrs, 0, sizeof(sattrs));
+        sattrs.colormap = sa.colormap;
+        sattrs.background_pixel = BlackPixel(dpy, screen);
+        sattrs.border_pixel = BlackPixel(dpy, screen);
+        sattrs.override_redirect = True;
+        sattrs.event_mask = ExposureMask | ButtonPressMask | ButtonReleaseMask;
+        Window set_win = XCreateWindow(dpy, root, g_set_x, g_set_y, 180, 120, 0, depth, InputOutput, visual,
+                                     CWColormap | CWBackPixel | CWBorderPixel | CWEventMask | CWOverrideRedirect, &sattrs);
+        g_set_win = set_win;
+        set_window_props(dpy, set_win);
+        XMapRaised(dpy, set_win);
+        g_set_mapped = true;
+        set_surface = cairo_xlib_surface_create(dpy, g_set_win, visual, 180, 120);
+        set_cr = cairo_create(set_surface);
+    }
+
     cairo_surface_t *surface = cairo_xlib_surface_create(dpy, win, visual, width, height);
     cairo_t *cr = cairo_create(surface);
 
-    Gauge gauges[2];
+    Gauge gauges[3];
     memset(gauges, 0, sizeof(gauges));
     gauges[0].label = "CPU"; gauges[0].value = 0; gauges[0].sub[0] = '\0';
     gauges[1].label = "MEM"; gauges[1].value = 0; gauges[1].sub[0] = '\0';
@@ -788,10 +908,18 @@ int main(int argc, char **argv) {
             XNextEvent(dpy, &ev);
             switch (ev.type) {
             case Expose:
-                if (visible && ev.xexpose.count == 0) {
-                    draw(gauges, width, height, cr, compact);
-                    cairo_surface_flush(surface);
-                    XFlush(dpy);
+                if (visible && ev.xexpose.window == win) {
+                    if (ev.xexpose.count == 0) {
+                        draw(gauges, width, height, cr, compact);
+                        cairo_surface_flush(surface);
+                        XFlush(dpy);
+                    }
+                } else if (g_set_mapped && ev.xexpose.window == g_set_win) {
+                    if (ev.xexpose.count == 0) {
+                        draw_settings(set_cr, 180, 120, gauges);
+                        cairo_surface_flush(set_surface);
+                        XFlush(dpy);
+                    }
                 }
                 break;
             case ClientMessage:
@@ -804,6 +932,56 @@ int main(int argc, char **argv) {
                 }
                 break;
             case ButtonPress:
+                if (ev.xbutton.window == g_set_win) {
+                    if (ev.xbutton.button == Button1) {
+                        double dx = ev.xbutton.x - 40.0;
+                        double dy = ev.xbutton.y - 104.0;
+                        if (dx * dx + dy * dy <= 9.0 * 9.0) {
+                            if (g_n_gauges >= 3) {
+                                Gauge tmp = gauges[g_n_gauges - 1];
+                                gauges[g_n_gauges - 1] = gauges[g_n_gauges - 2];
+                                gauges[g_n_gauges - 2] = tmp;
+                                draw(gauges, width, height, cr, compact);
+                                cairo_surface_flush(surface);
+                                XFlush(dpy);
+                            }
+                        }
+                        dx = ev.xbutton.x - 80.0;
+                        dy = ev.xbutton.y - 104.0;
+                        if (dx * dx + dy * dy <= 9.0 * 9.0) {
+                            if (g_n_gauges >= 3) {
+                                Gauge tmp = gauges[g_n_gauges - 1];
+                                gauges[g_n_gauges - 1] = gauges[g_n_gauges - 2];
+                                gauges[g_n_gauges - 2] = tmp;
+                            }
+                            draw(gauges, width, height, cr, compact);
+                            cairo_surface_flush(surface);
+                            XFlush(dpy);
+                        }
+                        {
+                            double cdx = ev.xbutton.x - 150.0;
+                            double cdy = ev.xbutton.y - 104.0;
+                            if (cdx * cdx + cdy * cdy <= 9.0 * 9.0) {
+                                XUnmapWindow(dpy, g_set_win);
+                                g_set_mapped = false;
+                                draw(gauges, width, height, cr, compact);
+                                cairo_surface_flush(surface);
+                                XFlush(dpy);
+                            }
+                        }
+                        if (ev.xbutton.x >= 10.0 && ev.xbutton.x <= 170.0 && ev.xbutton.y >= 80.0 && ev.xbutton.y <= 96.0) {
+                            g_gpu_enabled = !g_gpu_enabled;
+                            g_n_gauges = g_gpu_enabled ? 3 : 2;
+                            int new_w = (int)(PADDING * 2 + g_n_gauges * (GAUGE_RADIUS * 2.0) + (g_n_gauges - 1) * GAUGE_SPACING);
+                            XResizeWindow(dpy, win, (unsigned)new_w, (unsigned)height);
+                            cairo_xlib_surface_set_size(surface, new_w, height);
+                            draw(gauges, width, height, cr, compact);
+                            cairo_surface_flush(surface);
+                            XFlush(dpy);
+                        }
+                    }
+                    break;
+                }
                 if (ev.xbutton.button == Button1) {
                     /* detect double click (time only + generous position tolerance) */
                     long long click_now = now_ms();
@@ -879,9 +1057,13 @@ int main(int argc, char **argv) {
             case KeyPress: {
                 KeySym ks = XLookupKeysym(&ev.xkey, 0);
                 if (ks == XK_Escape) {
-                    /* hide (toggle back via icon launch / SIGUSR1) */
-                    XUnmapWindow(dpy, win);
-                    visible = false;
+                    if (g_set_mapped) {
+                        XUnmapWindow(dpy, g_set_win);
+                        g_set_mapped = false;
+                    } else {
+                        XUnmapWindow(dpy, win);
+                        visible = false;
+                    }
                     XFlush(dpy);
                 }
                 break;
